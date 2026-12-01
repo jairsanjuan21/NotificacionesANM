@@ -228,9 +228,16 @@ FRONTEND_DIST = os.path.join(os.path.dirname(os.path.dirname(os.path.abspath(__f
 if os.path.exists(FRONTEND_DIST):
     app.mount("/assets", StaticFiles(directory=os.path.join(FRONTEND_DIST, "assets")), name="assets")
 
+    # index.html cambia en cada despliegue (apunta al JS nuevo, index-<hash>.js): el navegador debe
+    # preguntarle siempre al servidor. Sin esto se quedaba con la versión anterior en caché.
+    # Los archivos de /assets llevan el hash en el nombre, así que esos sí pueden guardarse.
+    SIN_CACHE = {"Cache-Control": "no-cache"}
+    RAIZ_DIST = os.path.realpath(FRONTEND_DIST)
+
     @app.get("/{full_path:path}")
     async def servir_spa_react(full_path: str):
-        archivo_solicitado = os.path.join(FRONTEND_DIST, full_path)
-        if full_path and os.path.isfile(archivo_solicitado):
-            return FileResponse(archivo_solicitado)
-        return FileResponse(os.path.join(FRONTEND_DIST, "index.html"))
+        archivo_solicitado = os.path.realpath(os.path.join(RAIZ_DIST, full_path))
+        # Solo archivos dentro de dist/: evita rutas como /..%2F..%2F..%2Fdata/anm_notificaciones.db
+        if full_path and archivo_solicitado.startswith(RAIZ_DIST + os.sep) and os.path.isfile(archivo_solicitado):
+            return FileResponse(archivo_solicitado, headers=SIN_CACHE if archivo_solicitado.endswith(".html") else None)
+        return FileResponse(os.path.join(RAIZ_DIST, "index.html"), headers=SIN_CACHE)
