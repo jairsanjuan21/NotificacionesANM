@@ -79,12 +79,23 @@ PALABRAS_MEDIA = [
 
 
 def detectar_tipo_acto(texto_norm: str, url: str) -> str:
+    nombre = url.split("/")[-1].upper()
+    # 1. El nombre del archivo de la ANM ya lo dice (AUTO-PARB-0725-MASIVO_2026.pdf, RES-...)
+    if re.match(r"(AUTO|AUT)[-_ ]", nombre):
+        return "Auto"
+    if re.match(r"(RES|RESOLUCION)[-_ ]", nombre):
+        return "Resolución"
+    # 2. El título del acto ("AUTO PARB No. 0725", "RESOLUCIÓN VSC No. 123"): gana el que aparece primero.
+    #    Antes bastaba con que el texto citara "la Resolución No. 206" en los considerandos para
+    #    clasificar un auto como resolución.
     inicio = texto_norm[:800]
+    titulo = re.search(r"\b(auto|resolucion)\b[\w .-]{0,20}?\bno\b\.?\s*\d", inicio)
+    if titulo:
+        return "Auto" if titulo.group(1) == "auto" else "Resolución"
     if "resolucion" in inicio:
         return "Resolución"
     if re.search(r"\bauto\b", inicio):
         return "Auto"
-    nombre = url.split("/")[-1].upper()
     if nombre.startswith("RES") or "RESOLUCION" in nombre:
         return "Resolución"
     if nombre.startswith("AUT"):

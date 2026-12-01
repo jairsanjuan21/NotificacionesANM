@@ -31,7 +31,8 @@ def texto_de_notificacion(notif, sesion_http=None) -> str:
     return texto
 
 
-def procesar_notificacion(notif, sesion_http=None, cache_pdfs=None, usar_ia=True, contador_ia=None) -> None:
+def procesar_notificacion(notif, sesion_http=None, cache_pdfs=None, usar_ia=True, contador_ia=None,
+                          cache_resumenes=None) -> None:
     """Modifica `notif` en memoria; quien llama hace el commit. Nunca lanza excepción."""
     sesion_http = sesion_http or requests.Session()
     cache_pdfs = cache_pdfs if cache_pdfs is not None else {}
@@ -61,10 +62,15 @@ def procesar_notificacion(notif, sesion_http=None, cache_pdfs=None, usar_ia=True
     notif.fecha_surtida, notif.fecha_limite, notif.base_plazo = plazos.calcular_plazos(
         notif.fecha_aviso, notif.tipo_notificacion, notif.fuente or "avisos", notif.termino_dias)
 
-    if usar_ia and texto and (contador_ia is None or contador_ia[0] < MAX_IA_POR_BARRIDO):
+    if usar_ia and texto and cache_resumenes is not None and cache_resumenes.get(notif.url_pdf):
+        # El mismo acto (ej. un auto masivo para muchas placas) ya se resumió: no gastar otra consulta a la IA
+        notif.resumen = cache_resumenes[notif.url_pdf]
+    elif usar_ia and texto and (contador_ia is None or contador_ia[0] < MAX_IA_POR_BARRIDO):
         resumen = analizador.resumir_con_ia(texto)
         if resumen:
             notif.resumen = resumen
+            if cache_resumenes is not None:
+                cache_resumenes[notif.url_pdf] = resumen
             if contador_ia is not None:
                 contador_ia[0] += 1
         elif contador_ia is not None and len(texto.strip()) >= 80:

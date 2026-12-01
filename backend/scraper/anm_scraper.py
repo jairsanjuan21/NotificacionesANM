@@ -94,19 +94,98 @@ def descubrir_formulario(html: str) -> dict:
 
 
 # ======================================================================= PDF: enlace exacto de la placa
+#
+# Cada estado/aviso de la ANM es una tabla: una fila por acto, con la(s) placa(s) en la columna
+# "Expediente" y el enlace al acto en la última columna. Hay dos formas de fila:
+#   - Normal: una placa y su enlace en la misma línea.
+#   - Masiva (titular "VARIOS"): un solo enlace (ej. AUTO-PARB-0725-MASIVO_2026.pdf) y una lista de
+#     cientos de placas que sigue por varias páginas. Las placas de las páginas siguientes no tienen
+#     ningún enlace al lado: el enlace de su acto es el de la fila que empezó antes.
+
+_TOKEN_PLACA = re.compile(r"^[A-Z0-9]+(-[A-Z0-9]+)*[.,;]?$")
+
+
+def _es_enlace_de_acto(uri: str) -> bool:
+    u = (uri or "").lower()
+    return bool(u) and not u.startswith("mailto:") and ".pdf" in u
+
+
+def _contiene_placa(texto: str, placa: str) -> bool:
+    """La placa como código completo: '13922' no debe coincidir dentro de '139220'."""
+    return re.search(rf"(?<![A-Z0-9]){re.escape(placa)}(?![A-Z0-9])", (texto or "").upper()) is not None
+
+
+def _palabras_repetidas(doc_pdf) -> set:
+    """Encabezados y pies de página: la misma palabra en la misma altura en varias páginas."""
+    conteo = {}
+    for pagina in doc_pdf:
+        for clave in {(round(w[1]), w[4]) for w in pagina.get_text("words")}:
+            conteo[clave] = conteo.get(clave, 0) + 1
+    return {k for k, v in conteo.items() if v >= 2} if len(doc_pdf) > 1 else set()
+
+
+def _es_texto_de_fila(w, limite_x: float, repetidas: set) -> bool:
+    """Palabra de las columnas a la izquierda de la lista de placas (ej. 'CONTRATO DE CONCESIÓN')."""
+    return w[2] < limite_x and (round(w[1]), w[4]) not in repetidas and not (
+        _TOKEN_PLACA.match(w[4].upper()) and re.search(r"\d", w[4]))
+
+
+def _enlace_de_fila_que_continua(doc_pdf, pagina_placa: int, rect_placa, repetidas: set):
+    """
+    Placa sin enlace en su línea: busca el último enlace de acto ANTERIOR (en orden de lectura) y lo
+    acepta solo si entre ese enlace y la placa no empieza otra fila de la tabla.
+    """
+    limite_x = rect_placa.x0 - 2
+    candidato = None
+    for num in range(pagina_placa, -1, -1):
+        enlaces = [l for l in doc_pdf[num].get_links() if _es_enlace_de_acto(l.get("uri")) and l.get("from")]
+        if num == pagina_placa:
+            enlaces = [l for l in enlaces if l["from"].y0 < rect_placa.y0]
+        if enlaces:
+            candidato = (num, max(enlaces, key=lambda l: l["from"].y0))
+            break
+    if candidato is None:
+        return None
+    num_enlace, enlace = candidato
+
+    # Texto propio de la fila del enlace (la modalidad puede ocupar varias líneas, ej. "CONTRATO DE / CONCESIÓN")
+    palabras = sorted((w for w in doc_pdf[num_enlace].get_text("words") if _es_texto_de_fila(w, limite_x, repetidas)),
+                      key=lambda w: w[1])
+    fondo_fila = enlace["from"].y1
+    for w in palabras:
+        if w[1] < enlace["from"].y0 - 6:
+            continue
+        if w[1] - fondo_fila > 6:
+            break
+        fondo_fila = max(fondo_fila, w[3])
+
+    # Si entre el enlace y la placa aparece texto de otra fila, la placa no pertenece a ese enlace
+    for num in range(num_enlace, pagina_placa + 1):
+        for w in doc_pdf[num].get_text("words"):
+            if not _es_texto_de_fila(w, limite_x, repetidas):
+                continue
+            if num == num_enlace and w[1] <= fondo_fila:
+                continue
+            if num == pagina_placa and w[1] >= rect_placa.y0:
+                continue
+            return None
+    return enlace.get("uri", "").strip()
+
 
 def extraer_enlaces_de_placa_en_pdf(doc_pdf, placa: str) -> set:
     """
-    Extrae únicamente el enlace que pertenece a la fila exacta de la placa:
+    Extrae únicamente el enlace del acto que corresponde a la placa:
     1. Si la URL contiene el código de la placa directamente, lo agrega.
-    2. Si no (ej. Bogotá AUT-210-7585), toma el enlace cuyo centro vertical (Y)
-       esté alineado con la fila de la placa.
+    2. Si no (ej. Bogotá AUT-210-7585), toma el enlace alineado con la línea de la placa.
+    3. Si la línea no tiene enlace (fila masiva que sigue en otras páginas), toma el enlace con
+       que empezó esa fila.
     """
     enlaces_encontrados = set()
     placa_limpia = placa.strip().upper()
+    repetidas = None
 
     for pagina in doc_pdf:
-        if placa_limpia not in pagina.get_text().upper():
+        if not _contiene_placa(pagina.get_text(), placa_limpia):
             continue
 
         enlaces_validos = []
@@ -116,13 +195,16 @@ def extraer_enlaces_de_placa_en_pdf(doc_pdf, placa: str) -> set:
             if not uri or uri.startswith("mailto:"):
                 continue
             enlaces_validos.append(link)
-            if placa_limpia in uri.upper():
+            if _contiene_placa(uri.replace("%20", " "), placa_limpia):
                 enlaces_encontrados.add(uri)
                 match_por_url = True
         if match_por_url:
             continue
 
         for r_txt in pagina.search_for(placa_limpia):
+            # Descartar coincidencias parciales (la placa dentro de un código más largo)
+            if not _contiene_placa(pagina.get_textbox(r_txt + (-4, -1, 4, 1)), placa_limpia):
+                continue
             centro_y_placa = (r_txt.y0 + r_txt.y1) / 2.0
             mejor_uri, menor_distancia_y = None, 9999.0
             for link in enlaces_validos:
@@ -132,6 +214,10 @@ def extraer_enlaces_de_placa_en_pdf(doc_pdf, placa: str) -> set:
                 distancia_y = abs((rect_link.y0 + rect_link.y1) / 2.0 - centro_y_placa)
                 if distancia_y < menor_distancia_y and distancia_y <= 8.5:
                     menor_distancia_y, mejor_uri = distancia_y, link.get("uri", "").strip()
+            if not mejor_uri:
+                if repetidas is None:
+                    repetidas = _palabras_repetidas(doc_pdf)
+                mejor_uri = _enlace_de_fila_que_continua(doc_pdf, pagina.number, r_txt, repetidas)
             if mejor_uri:
                 enlaces_encontrados.add(mejor_uri)
 
@@ -150,13 +236,15 @@ class Contexto:
         })
         self.cache_pdfs = {}
         self.claves_lote = set()
+        self.claves_corregidas = set()
         self.nuevas = []
+        self.corregidas = []   # notificaciones que tenían el boletín general y ahora apuntan a su acto
         self.consultas_ok = 0
         self.consultas_error = 0
         self.alertas = []
         self.errores_detalle = []
 
-    def registrar_nueva(self, cliente, url, fecha, fuente, tipo=None, numero=None):
+    def registrar_nueva(self, cliente, url, fecha, fuente, tipo=None, numero=None, url_boletin=None):
         clave = f"{cliente.id_cliente}_{url}"
         if clave in self.claves_lote:
             return
@@ -164,6 +252,8 @@ class Contexto:
             Notificacion.id_cliente == cliente.id_cliente, Notificacion.url_pdf == url).first()
         self.claves_lote.add(clave)
         if existe:
+            return
+        if url_boletin and url != url_boletin and self._corregir_enlace(cliente, url, url_boletin):
             return
         fecha_iso = normalizar_fecha_iso(fecha)
         minima = parsear_fecha(FECHA_MINIMA_ALERTAS)
@@ -175,6 +265,33 @@ class Contexto:
         self.db.add(n)
         self.nuevas.append(n)
         print(f"        [+] Nueva ({fuente}): {url.split('/')[-1]}")
+
+    def _corregir_enlace(self, cliente, url, url_boletin) -> bool:
+        """
+        Antes de reconocer las filas masivas, a estas placas se les guardaba el boletín general
+        (el estado completo) en vez de su acto. Si existe ese registro, se corrige en el mismo
+        registro para conservar su gestión y notas, y no se vuelve a avisar como si fuera nueva.
+        """
+        clave = f"{cliente.id_cliente}_{url_boletin}"
+        if clave in self.claves_corregidas:
+            return False
+        vieja = self.db.query(Notificacion).filter(
+            Notificacion.id_cliente == cliente.id_cliente, Notificacion.url_pdf == url_boletin).first()
+        if vieja is None:
+            return False
+        self.claves_corregidas.add(clave)
+        if vieja.archivo_local:
+            try:
+                os.remove(vieja.archivo_local)
+            except OSError:
+                pass
+        vieja.url_pdf = url
+        vieja.archivo_local, vieja.telegram_file_id, vieja.resumen = None, None, None
+        vieja.procesada = False
+        vieja.cliente = cliente
+        self.corregidas.append(vieja)
+        print(f"        [~] Corregida #{vieja.id_notificacion} {cliente.placa}: boletín general → {url.split('/')[-1]}")
+        return True
 
     def get(self, url, **kw):
         try:
@@ -244,7 +361,7 @@ def consultar_avisos(ctx: Contexto, cliente: Cliente):
                 if not enlaces:
                     enlaces = {url_boletin}  # PDF escaneado: se guarda el boletín general
                 for url in enlaces:
-                    ctx.registrar_nueva(cliente, url, fecha, "avisos", tipo, numero)
+                    ctx.registrar_nueva(cliente, url, fecha, "avisos", tipo, numero, url_boletin=url_boletin)
             except Exception as e:
                 ctx.errores_detalle.append(f"PDF {url_boletin.split('/')[-1]}: {e}")
 
@@ -343,8 +460,15 @@ def _ejecutar_barrido(id_ejecucion: int, id_cliente_especifico: int = None, hc: 
         # Archivar, analizar y calcular plazos de lo nuevo
         db.flush()  # asigna id a las notificaciones nuevas
         contador_ia = [0]
-        for n in ctx.nuevas:
-            procesar_notificacion(n, ctx.sesion, ctx.cache_pdfs, usar_ia=True, contador_ia=contador_ia)
+        # Un acto masivo lo comparten muchas placas: se resume una sola vez y se reutiliza
+        urls = {n.url_pdf for n in ctx.nuevas + ctx.corregidas}
+        resumenes = {u: r for u, r in db.query(Notificacion.url_pdf, Notificacion.resumen)
+                     .filter(Notificacion.url_pdf.in_(urls), Notificacion.resumen.isnot(None)).all()} if urls else {}
+        for n in ctx.nuevas + ctx.corregidas:
+            procesar_notificacion(n, ctx.sesion, ctx.cache_pdfs, usar_ia=True, contador_ia=contador_ia,
+                                  cache_resumenes=resumenes)
+        if ctx.corregidas:
+            print(f"[BARRIDO] {len(ctx.corregidas)} notificación(es) que tenían el boletín general ahora apuntan a su acto.")
         db.commit()
         print(f"\n[OK] Proceso finalizado. {len(ctx.nuevas)} notificaciones nuevas guardadas en BD.")
 
