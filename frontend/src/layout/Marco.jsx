@@ -4,9 +4,13 @@ import { useDatos } from '../contexto/datos';
 import Contornos from '../componentes/ui/Contornos';
 import SelectorTema from '../componentes/ui/SelectorTema';
 import IndicadorBarrido from '../componentes/IndicadorBarrido';
+import PinoNavidad from '../componentes/temporada/PinoNavidad';
+import InterruptorDecoracion from '../componentes/temporada/InterruptorDecoracion';
+import useTemporada from '../hooks/useTemporada';
 import { sinRevisar, iniciales, respondida } from '../utilidades';
 
 export default function Marco({ sesion, onSalir }) {
+  const { temporada } = useTemporada();
   const { enPeriodo } = useDatos();
   // El contador de la Bandeja es lo "no leído", igual que el encabezado de la página
   const porRevisar = enPeriodo.filter(sinRevisar).length;
@@ -24,6 +28,7 @@ export default function Marco({ sesion, onSalir }) {
     <div className="marco">
       <aside className="lateral">
         <Contornos className="lateral-contornos" />
+        {temporada === 'navidad' && <PinoNavidad variante="lateral" className="pino-lateral" />}
         <NavLink to="/" className="marca">
           <svg width="30" height="30" viewBox="0 0 64 64" aria-hidden="true" className="marca-logo">
             <rect width="64" height="64" rx="14" fill="#2A3840" />
@@ -51,6 +56,7 @@ export default function Marco({ sesion, onSalir }) {
 
         <div className="lateral-pie">
           <IndicadorBarrido />
+          <InterruptorDecoracion />
           <div className="lateral-tema">
             <span>Tema</span>
             <SelectorTema />

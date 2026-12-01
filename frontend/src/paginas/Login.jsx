@@ -1,13 +1,16 @@
 import { useState } from 'react';
-import { LogIn } from 'lucide-react';
+import { LogIn, Star } from 'lucide-react';
 import api, { mensajeError } from '../servicios/api';
 import Contornos from '../componentes/ui/Contornos';
+import PinoNavidad from '../componentes/temporada/PinoNavidad';
+import useTemporada from '../hooks/useTemporada';
 
 export default function Login({ onEntrar }) {
   const [usuario, setUsuario] = useState('');
   const [clave, setClave] = useState('');
   const [error, setError] = useState(null);
   const [enviando, setEnviando] = useState(false);
+  const { temporada, textos } = useTemporada();
 
   const entrar = async (e) => {
     e.preventDefault();
@@ -27,7 +30,11 @@ export default function Login({ onEntrar }) {
     <div className="pantalla-login">
       <div className="login-paisaje">
         <Contornos className="contornos" semilla="login" />
+        {temporada === 'navidad' && <PinoNavidad variante="login" className="pino-login" />}
         <div className="lema">
+          {textos && (
+            <p className="temporada">{textos.rotulo}<span className="detalle">&nbsp;· {textos.detalle}</span></p>
+          )}
           <h1>Notificaciones de la ANM, al día</h1>
           <p>Avisos, estados y cobros coactivos de sus títulos mineros, con sus plazos y su gestión en un solo lugar.</p>
         </div>
@@ -52,6 +59,12 @@ export default function Login({ onEntrar }) {
           <button className="boton" type="submit" disabled={enviando}>
             <LogIn size={17} /> {enviando ? 'Entrando…' : 'Entrar'}
           </button>
+          {temporada === 'navidad' && (
+            <p className="nota-fiestas">
+              <Star size={16} aria-hidden="true" />
+              <span>Durante las fiestas el sistema sigue vigilando sus títulos en la ANM. Los plazos en días hábiles no cuentan los festivos.</span>
+            </p>
+          )}
         </form>
       </div>
     </div>
