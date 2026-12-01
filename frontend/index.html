@@ -13,6 +13,15 @@
         if (t === 'claro') document.documentElement.dataset.theme = 'light';
         if (t === 'oscuro') document.documentElement.dataset.theme = 'dark';
       } catch (e) {}
+      // Decoración de temporada (1 dic – 6 ene), salvo que la persona la haya apagado.
+      // Debe coincidir con temporadaDe() en src/utilidades/temporada.js
+      try {
+        var hoy = new Date(), mes = hoy.getMonth();
+        var enNavidad = mes === 11 || (mes === 0 && hoy.getDate() <= 6);
+        var apagada = false;
+        try { apagada = localStorage.getItem('decoracionTemporada') === 'apagada'; } catch (e) {}
+        if (enNavidad && !apagada) document.documentElement.dataset.temporada = 'navidad';
+      } catch (e) {}
     </script>
   </head>
   <body>

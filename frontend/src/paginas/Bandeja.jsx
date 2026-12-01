@@ -13,6 +13,7 @@ import Cajon from '../componentes/ui/Cajon';
 import Boton from '../componentes/ui/Boton';
 import Cargando from '../componentes/ui/Cargando';
 import EstadoVacio from '../componentes/ui/EstadoVacio';
+import SaludoTemporada from '../componentes/temporada/SaludoTemporada';
 import usePantallaAncha from '../hooks/usePantallaAncha';
 import usePreferencia from '../hooks/usePreferencia';
 import {
@@ -180,6 +181,7 @@ export default function Bandeja() {
       </BarraSuperior>
 
       <section className="resumen-dia" aria-live="polite">
+        <SaludoTemporada />
         <p className="frase">
           {porRevisar > 0
             ? <><span className="cifra">{porRevisar}</span> {porRevisar === 1 ? 'notificación sin revisar' : 'notificaciones sin revisar'}</>

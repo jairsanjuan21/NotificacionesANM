@@ -1,0 +1,188 @@
+/* =====================================================================
+   Temporada de Navidad — "Pino y oro"
+   Activa del 1 de diciembre al 6 de enero (ver hooks/useTemporada.js).
+
+   Regla de oro: los colores con significado NO cambian. Óxido sigue siendo
+   urgente, ocre por vencer, malaquita respondida y verdín nueva. La Navidad
+   vive solo en superficies decorativas: barra lateral, logo, saludo y login.
+   ===================================================================== */
+
+:root[data-temporada="navidad"] {
+  --pino: #0E241D;
+  --pino-2: #163328;
+  --pino-hondo: #0A1B15;
+  --oro: #D9B45A;
+  --oro-claro: #F1D27E;
+  --oro-hondo: #B8902F;
+  --esfera-coral: #E8775A;
+  --acento-pizarra: var(--oro);
+}
+
+/* ---------- Barra lateral ---------- */
+:root[data-temporada="navidad"] .lateral { background: var(--pino); }
+:root[data-temporada="navidad"] .lateral-contornos { color: var(--oro); opacity: .14; }
+:root[data-temporada="navidad"] .marca-logo rect { fill: #173A2F; }
+:root[data-temporada="navidad"] .nav-enlace:hover { background: var(--pino-2); }
+:root[data-temporada="navidad"] .nav-enlace.active { background: rgb(217 180 90 / .14); box-shadow: inset 3px 0 0 var(--oro); }
+:root[data-temporada="navidad"] .contador.informativo { background: var(--oro); color: var(--pino); }
+:root[data-temporada="navidad"] .lateral-pie { border-top-color: rgb(217 180 90 / .18); }
+
+/* Chispas doradas que bajan muy despacio por la barra lateral */
+:root[data-temporada="navidad"] .lateral::after {
+  content: ''; position: absolute; inset: 0; z-index: -1; pointer-events: none;
+  background-image:
+    radial-gradient(circle at 30px 40px, rgb(241 210 126 / .7) 0 1.4px, transparent 2px),
+    radial-gradient(circle at 170px 110px, rgb(241 210 126 / .5) 0 1.1px, transparent 1.7px),
+    radial-gradient(circle at 95px 190px, rgb(241 210 126 / .6) 0 1.3px, transparent 1.9px),
+    radial-gradient(circle at 210px 260px, rgb(241 210 126 / .45) 0 1px, transparent 1.6px),
+    radial-gradient(circle at 55px 300px, rgb(241 210 126 / .55) 0 1.2px, transparent 1.8px);
+  background-size: 236px 340px;
+  animation: chispas-caen 40s linear infinite;
+}
+@keyframes chispas-caen { to { background-position: 40px 340px; } }
+
+/* El pino de la barra lateral, encima del pie */
+.pino-lateral {
+  position: absolute; left: 50%; bottom: 168px; z-index: -1;
+  width: 150px; transform: translateX(-50%);
+  pointer-events: none;
+}
+/* En pantallas bajas el pino tapaba la navegación: se esconde */
+@media (max-height: 800px) { .pino-lateral { display: none; } }
+
+/* ---------- El pino: trazos, esferas, estrella ---------- */
+.pino-navidad { overflow: visible; }  /* el halo crece más allá del dibujo */
+.pino-navidad .niveles path { fill: none; stroke: var(--oro); stroke-linecap: round; }
+.pino-navidad .esferas circle { fill: var(--oro); }
+.pino-navidad .esferas circle:nth-child(odd) { fill: var(--esfera-coral); }
+.pino-navidad .estrella { fill: var(--oro-claro); transform-box: fill-box; transform-origin: center; }
+.pino-navidad .halo { transform-box: fill-box; transform-origin: center; }
+
+/* 1. Al cargar, los niveles se trazan de la punta a la base, como un levantamiento */
+.pino-navidad .niveles path {
+  stroke-dasharray: 1; stroke-dashoffset: 1;
+  animation: trazar-nivel .7s var(--curva-salida) forwards;
+  animation-delay: calc(.25s + var(--i) * .12s);
+}
+@keyframes trazar-nivel { to { stroke-dashoffset: 0; } }
+
+/* 2. Las esferas aparecen después y titilan, cada una a su ritmo */
+.pino-navidad .esferas circle {
+  opacity: 0;
+  animation: esfera-aparece .4s ease-out forwards, titilar 2.6s ease-in-out infinite;
+  animation-delay: calc(1.3s + var(--i) * .09s), calc(1.8s + var(--i) * .37s);
+}
+@keyframes esfera-aparece { to { opacity: 1; } }
+@keyframes titilar { 50% { opacity: .35; } }
+
+/* 3. La estrella se enciende al final y late suave, con su halo */
+.pino-navidad .estrella {
+  opacity: 0;
+  animation: estrella-enciende .6s ease-out 1.5s forwards, estrella-late 3s ease-in-out 2.1s infinite;
+}
+@keyframes estrella-enciende { from { opacity: 0; transform: scale(.4) rotate(-40deg); } to { opacity: 1; transform: none; } }
+@keyframes estrella-late { 50% { transform: scale(1.08); filter: drop-shadow(0 0 6px rgb(241 210 126 / .9)); } }
+.pino-navidad .halo { opacity: 0; animation: halo-respira 3s ease-in-out 2.1s infinite; }
+@keyframes halo-respira { 0%, 100% { opacity: .7; transform: scale(1); } 50% { opacity: 1; transform: scale(1.18); } }
+
+/* ---------- Saludo sobre el título de la Bandeja ---------- */
+.saludo-temporada {
+  display: inline-flex; align-items: center; gap: 6px;
+  margin: 0 0 6px;
+  font-size: var(--texto-s); font-weight: 650; letter-spacing: .02em;
+  color: var(--oro-hondo);
+  animation: saludo-entra .6s var(--curva-salida) both;
+}
+:root[data-theme="dark"] .saludo-temporada { color: var(--oro); }
+@media (prefers-color-scheme: dark) { :root:not([data-theme="light"]) .saludo-temporada { color: var(--oro); } }
+.saludo-temporada svg { animation: estrella-late 3s ease-in-out infinite; }
+@keyframes saludo-entra { from { opacity: 0; transform: translateY(-6px); } }
+
+/* ---------- Interruptor de la decoración (barra lateral) ---------- */
+.interruptor-decoracion {
+  display: flex; align-items: center; justify-content: space-between;
+  margin-bottom: var(--espacio-2);
+  font-size: var(--texto-xs); color: var(--pizarra-tinta-2);
+}
+.interruptor-decoracion button {
+  display: inline-flex; align-items: center; gap: 6px;
+  height: 26px; padding: 0 4px 0 8px; border: 0; border-radius: var(--radio-pildora);
+  background: rgb(255 255 255 / .06); color: var(--pizarra-tinta-2); cursor: pointer;
+}
+.interruptor-decoracion .riel { position: relative; width: 28px; height: 16px; border-radius: 8px; background: rgb(255 255 255 / .16); transition: background-color var(--duracion); }
+.interruptor-decoracion .perilla { position: absolute; top: 2px; left: 2px; width: 12px; height: 12px; border-radius: 50%; background: var(--blanco); transition: transform var(--duracion) var(--curva-salida); }
+.interruptor-decoracion [aria-checked="true"] { color: #D9B45A; }
+.interruptor-decoracion [aria-checked="true"] .riel { background: #D9B45A; }
+.interruptor-decoracion [aria-checked="true"] .perilla { transform: translateX(12px); }
+
+/* ---------- Inicio de sesión ---------- */
+:root[data-temporada="navidad"] .login-paisaje {
+  background: radial-gradient(120% 90% at 70% 35%, #143428 0%, var(--pino) 55%, var(--pino-hondo) 100%);
+}
+:root[data-temporada="navidad"] .login-paisaje svg.contornos { color: var(--oro); opacity: .12; }
+
+/* Luces lejanas que titilan, como un pueblo minero de noche */
+:root[data-temporada="navidad"] .login-paisaje::before {
+  content: ''; position: absolute; inset: 0; pointer-events: none;
+  background-image:
+    radial-gradient(circle at 12% 18%, rgb(241 210 126 / .8) 0 1.6px, transparent 2.2px),
+    radial-gradient(circle at 28% 9%, rgb(241 210 126 / .5) 0 1.2px, transparent 1.8px),
+    radial-gradient(circle at 44% 22%, rgb(241 210 126 / .7) 0 1.4px, transparent 2px),
+    radial-gradient(circle at 86% 12%, rgb(241 210 126 / .6) 0 1.3px, transparent 1.9px),
+    radial-gradient(circle at 93% 30%, rgb(241 210 126 / .45) 0 1.1px, transparent 1.7px),
+    radial-gradient(circle at 8% 44%, rgb(241 210 126 / .4) 0 1.1px, transparent 1.7px),
+    radial-gradient(circle at 36% 38%, rgb(241 210 126 / .35) 0 1px, transparent 1.6px);
+  animation: luces-titilan 4s ease-in-out infinite;
+}
+@keyframes luces-titilan { 50% { opacity: .55; } }
+
+/* Chispas que suben lentas desde el fondo, como brasas */
+:root[data-temporada="navidad"] .login-paisaje::after {
+  content: ''; position: absolute; inset: 0; pointer-events: none;
+  background-image:
+    radial-gradient(circle at 15% 60%, rgb(241 210 126 / .55) 0 1.3px, transparent 1.9px),
+    radial-gradient(circle at 52% 80%, rgb(241 210 126 / .45) 0 1.1px, transparent 1.7px),
+    radial-gradient(circle at 74% 66%, rgb(241 210 126 / .5) 0 1.2px, transparent 1.8px),
+    radial-gradient(circle at 90% 90%, rgb(241 210 126 / .4) 0 1px, transparent 1.6px);
+  background-size: 100% 420px;
+  animation: chispas-suben 22s linear infinite;
+}
+@keyframes chispas-suben { to { background-position: 0 -420px; } }
+
+.pino-login { position: absolute; right: 9%; top: 8%; width: min(42%, 380px); pointer-events: none; }
+
+.login-paisaje .temporada {
+  display: inline-flex; align-items: center; gap: 8px; margin-bottom: 14px;
+  font-size: var(--texto-s); font-weight: 650; letter-spacing: .04em; color: #D9B45A; white-space: nowrap;
+  animation: saludo-entra .7s var(--curva-salida) .3s both;
+}
+.login-paisaje .temporada::before { content: ''; width: 22px; height: 1.5px; background: currentColor; }
+:root[data-temporada="navidad"] .login-paisaje .lema p { color: #CFD8CF; }
+
+:root[data-temporada="navidad"] .login-formulario { border-top: 3px solid var(--oro); }
+:root[data-temporada="navidad"] .login-formulario .boton { background: var(--oro); color: #10221B; font-weight: 700; }
+:root[data-temporada="navidad"] .login-formulario .boton:hover:not(:disabled) { background: #E6C46E; }
+.nota-fiestas {
+  display: flex; gap: 10px; align-items: flex-start; margin-top: 8px; padding-top: 16px;
+  border-top: 1px solid var(--linea); font-size: var(--texto-s); color: var(--tinta-3);
+}
+.nota-fiestas svg { flex-shrink: 0; margin-top: 1px; color: var(--oro-hondo); }
+:root[data-theme="dark"] .nota-fiestas svg { color: var(--oro); }
+
+@media (max-width: 860px) {
+  .pino-login { right: 3%; top: 50%; transform: translateY(-50%); width: 30%; }
+  :root[data-temporada="navidad"] .login-paisaje { min-height: 280px; }
+  :root[data-temporada="navidad"] .login-paisaje .lema { max-width: 64%; }
+  .login-paisaje .temporada .detalle { display: none; }
+}
+
+/* ---------- Movimiento reducido: todo quieto y ya dibujado ---------- */
+@media (prefers-reduced-motion: reduce) {
+  :root[data-temporada="navidad"] .lateral::after,
+  :root[data-temporada="navidad"] .login-paisaje::before,
+  :root[data-temporada="navidad"] .login-paisaje::after,
+  .saludo-temporada, .saludo-temporada svg, .login-paisaje .temporada { animation: none; }
+  .pino-navidad .niveles path { animation: none; stroke-dashoffset: 0; }
+  .pino-navidad .esferas circle, .pino-navidad .estrella { animation: none; opacity: 1; }
+  .pino-navidad .halo { animation: none; opacity: .8; }
+}

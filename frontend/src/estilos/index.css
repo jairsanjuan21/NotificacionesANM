@@ -22,3 +22,6 @@
 @import './paginas/login.css';
 @import './paginas/admin.css';
 @import './paginas/diseno.css';
+
+/* Temporadas festivas: solo se activan con data-temporada en <html> */
+@import './temporadas/navidad.css';
